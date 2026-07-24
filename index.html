@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Process Audit Tool</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+
+:root{
+  --paper:#FAF9F5;
+  --paper-line:#E4E0D3;
+  --ink:#1B2A45;
+  --ink-soft:#3A4A63;
+  --slate:#64748B;
+  --blueprint:#2D5F8A;
+  --blueprint-soft:#E8F0F6;
+  --flag-minor:#6B8E6B;
+  --flag-minor-bg:#EEF4EC;
+  --flag-moderate:#D89B3C;
+  --flag-moderate-bg:#FBF2E2;
+  --flag-blocker:#C1443C;
+  --flag-blocker-bg:#FBEBE9;
+  --display-font:'Space Grotesk', sans-serif;
+  --body-font:'Inter', sans-serif;
+  --mono-font:'IBM Plex Mono', monospace;
+}
+
+*{box-sizing:border-box;}
+
+body{
+  margin:0;
+  background:#EDEBE4;
+  font-family:var(--body-font);
+  color:var(--ink);
+}
+
+.app{
+  max-width:1100px;
+  margin:0 auto;
+  padding:32px 24px 80px;
+}
+
+/* ---------- Top nav ---------- */
+.topbar{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  margin-bottom:28px;
+  flex-wrap:wrap;
+  gap:12px;
+}
+.brand{
+  display:flex;
+  align-items:baseline;
+  gap:10px;
+}
+.brand-mark{
+  font-family:var(--mono-font);
+  font-size:11px;
+  letter-spacing:0.12em;
+  color:var(--blueprint);
+  border:1px solid var(--blueprint);
+  padding:3px 7px;
+  border-radius:3px;
+}
+.brand-name{
+  font-family:var(--display-font);
+  font-weight:600;
+  font-size:20px;
+  letter-spacing:-0.01em;
+}
+.tabs{
+  display:flex;
+  gap:4px;
+  background:#fff;
+  border:1px solid var(--paper-line);
+  border-radius:8px;
+  padding:4px;
+}
+.tab-btn{
+  font-family:var(--mono-font);
+  font-size:12px;
+  letter-spacing:0.04em;
+  text-transform:uppercase;
+  padding:9px 16px;
+  border:none;
+  background:transparent;
+  color:var(--slate);
+  border-radius:6px;
+  cursor:pointer;
+  transition:background .15s ease,color .15s ease;
+}
+.tab-btn.active{
+  background:var(--ink);
+  color:#fff;
+}
+.tab-btn:not(.active):hover{
+  background:var(--blueprint-soft);
+  color:var(--ink);
+}
+
+/* ---------- Capture view ---------- */
+.panel{
+  background:#fff;
+  border:1px solid var(--paper-line);
+  border-radius:10px;
+  padding:24px;
+  margin-bottom:20px;
+}
+.panel-title{
+  font-family:var(--display-font);
+  font-size:15px;
+  font-weight:600;
+  margin:0 0 4px;
+}
+.panel-sub{
+  font-size:13px;
+  color:var(--slate);
+  margin:0 0 18px;
+}
+.meta-grid{
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:14px;
+}
+@media (max-width:720px){ .meta-grid{grid-template-columns:1fr 1fr;} }
+
+.field label{
+  display:block;
+  font-family:var(--mono-font);
+  font-size:10.5px;
+  letter-spacing:0.08em;
+  text-transform:uppercase;
+  color:var(--slate);
+  margin-bottom:6px;
+}
+.field input,
+.field textarea,
+.field select{
+  width:100%;
+  font-family:var(--body-font);
+  font-size:14px;
+  padding:9px 10px;
+  border:1px solid var(--paper-line);
+  border-radius:6px;
+  background:var(--paper);
+  color:var(--ink);
+}
+.field input:focus,
+.field textarea:focus,
+.field select:focus{
+  outline:2px solid var(--blueprint);
+  outline-offset:1px;
+  background:#fff;
+}
+.field textarea{ resize:vertical; min-height:56px; }
+
+.step-form-grid{
+  display:grid;
+  grid-template-columns:1.3fr 1fr 1fr;
+  gap:14px;
+  margin-bottom:14px;
+}
+.step-form-grid2{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:14px;
+  margin-bottom:14px;
+}
+.checkbox-row{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  font-size:13px;
+  color:var(--ink-soft);
+  margin-top:4px;
+}
+.checkbox-row input{ width:auto; }
+
+.form-actions{
+  display:flex;
+  gap:10px;
+  justify-content:flex-end;
+  margin-top:6px;
+}
+button{
+  font-family:var(--body-font);
+  font-weight:600;
+  font-size:13.5px;
+  padding:10px 18px;
+  border-radius:6px;
+  border:1px solid transparent;
+  cursor:pointer;
+  transition:opacity .15s ease, transform .1s ease;
+}
+button:active{ transform:translateY(1px); }
+.btn-primary{ background:var(--ink); color:#fff; }
+.btn-primary:hover{ opacity:.88; }
+.btn-ghost{ background:transparent; color:var(--slate); border:1px solid var(--paper-line); }
+.btn-ghost:hover{ background:var(--paper); }
+.btn-blueprint{ background:var(--blueprint); color:#fff; }
+.btn-blueprint:hover{ opacity:.88; }
+
+/* ---------- Step list ---------- */
+.step-list{ display:flex; flex-direction:column; gap:8px; }
+.step-row{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  border:1px solid var(--paper-line);
+  border-radius:8px;
+  padding:12px 14px;
+}
+.step-index{
+  font-family:var(--mono-font);
+  font-size:12px;
+  color:var(--slate);
+  width:26px;
+  flex-shrink:0;
+}
+.step-body{ flex:1; min-width:0; }
+.step-name-line{
+  font-weight:600;
+  font-size:14px;
+  display:flex;
+  align-items:center;
+  gap:8px;
+}
+.decision-badge{
+  font-family:var(--mono-font);
+  font-size:9.5px;
+  letter-spacing:0.06em;
+  text-transform:uppercase;
+  color:var(--blueprint);
+  border:1px solid var(--blueprint);
+  padding:1px 6px;
+  border-radius:3px;
+}
+.step-meta-line{
+  font-size:12.5px;
+  color:var(--slate);
+  margin-top:2px;
+}
+.severity-chip{
+  font-family:var(--mono-font);
+  font-size:9.5px;
+  letter-spacing:0.05em;
+  text-transform:uppercase;
+  padding:2px 7px;
+  border-radius:3px;
+  margin-left:8px;
+}
+.severity-minor{ color:var(--flag-minor); background:var(--flag-minor-bg); }
+.severity-moderate{ color:var(--flag-moderate); background:var(--flag-moderate-bg); }
+.severity-blocker{ color:var(--flag-blocker); background:var(--flag-blocker-bg); }
+
+.step-actions{ display:flex; gap:6px; flex-shrink:0; }
+.icon-btn{
+  background:transparent;
+  border:1px solid var(--paper-line);
+  color:var(--slate);
+  font-size:12px;
+  padding:6px 9px;
+  border-radius:6px;
+}
+.icon-btn:hover{ background:var(--paper); color:var(--ink); }
+
+.empty-state{
+  text-align:center;
+  padding:36px 20px;
+  color:var(--slate);
+  font-size:13.5px;
+  border:1px dashed var(--paper-line);
+  border-radius:8px;
+}
+
+/* ---------- Blueprint / review view ---------- */
+#blueprintWrap{ display:flex; justify-content:center; }
+.sheet{
+  background:var(--paper);
+  border:1px solid var(--ink);
+  width:100%;
+  max-width:900px;
+  padding:0;
+}
+.title-block{
+  display:grid;
+  grid-template-columns:1fr 230px;
+  border-bottom:2px solid var(--ink);
+}
+.title-left{
+  padding:22px 24px;
+  border-right:2px solid var(--ink);
+}
+.title-eyebrow{
+  font-family:var(--mono-font);
+  font-size:10.5px;
+  letter-spacing:0.14em;
+  text-transform:uppercase;
+  color:var(--blueprint);
+  margin-bottom:6px;
+}
+.title-process{
+  font-family:var(--display-font);
+  font-size:26px;
+  font-weight:700;
+  letter-spacing:-0.01em;
+  line-height:1.15;
+}
+.title-client{
+  font-size:13.5px;
+  color:var(--slate);
+  margin-top:6px;
+}
+.title-right{ display:flex; flex-direction:column; }
+.title-right .cell{
+  padding:9px 16px;
+  border-bottom:1px solid var(--paper-line);
+  flex:1;
+}
+.title-right .cell:last-child{ border-bottom:none; }
+.cell-label{
+  font-family:var(--mono-font);
+  font-size:9px;
+  letter-spacing:0.1em;
+  text-transform:uppercase;
+  color:var(--slate);
+}
+.cell-value{
+  font-family:var(--mono-font);
+  font-size:12.5px;
+  color:var(--ink);
+  margin-top:2px;
+}
+
+.flow{ padding:36px 30px 10px; }
+
+.flow-row{
+  display:flex;
+  align-items:flex-start;
+  gap:22px;
+}
+
+.spine{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  width:250px;
+  flex-shrink:0;
+}
+
+.node{
+  width:100%;
+  border:1.5px solid var(--ink);
+  background:#fff;
+  padding:13px 15px;
+  border-radius:6px;
+  position:relative;
+}
+.node-decision{
+  border-color:var(--blueprint);
+  background:var(--blueprint-soft);
+  border-radius:6px;
+}
+.node-label{
+  font-family:var(--mono-font);
+  font-size:9px;
+  letter-spacing:0.08em;
+  text-transform:uppercase;
+  color:var(--blueprint);
+  margin-bottom:4px;
+}
+.node-decision .node-label{ color:var(--ink-soft); }
+.node-name{
+  font-weight:600;
+  font-size:14.5px;
+  line-height:1.3;
+}
+.node-tags{
+  display:flex;
+  gap:6px;
+  flex-wrap:wrap;
+  margin-top:8px;
+}
+.node-tag{
+  font-family:var(--mono-font);
+  font-size:9.5px;
+  color:var(--slate);
+  background:var(--paper);
+  border:1px solid var(--paper-line);
+  padding:2px 6px;
+  border-radius:3px;
+}
+.flag-dot{
+  position:absolute;
+  top:-8px;
+  right:-8px;
+  width:20px;
+  height:20px;
+  border-radius:50%;
+  border:2px solid #fff;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-family:var(--mono-font);
+  font-size:11px;
+  font-weight:700;
+  color:#fff;
+}
+.flag-minor-dot{ background:var(--flag-minor); }
+.flag-moderate-dot{ background:var(--flag-moderate); }
+.flag-blocker-dot{ background:var(--flag-blocker); }
+
+.connector{
+  width:2px;
+  height:34px;
+  background:var(--ink);
+  position:relative;
+}
+.connector::after{
+  content:'';
+  position:absolute;
+  bottom:-1px;
+  left:50%;
+  transform:translateX(-50%);
+  width:0; height:0;
+  border-left:5px solid transparent;
+  border-right:5px solid transparent;
+  border-top:7px solid var(--ink);
+}
+
+.annotation{
+  flex:1;
+  margin-top:4px;
+  border-left:3px solid var(--flag-moderate);
+  background:var(--flag-moderate-bg);
+  border-radius:0 6px 6px 0;
+  padding:12px 14px;
+}
+.annotation.sev-minor{ border-color:var(--flag-minor); background:var(--flag-minor-bg); }
+.annotation.sev-blocker{ border-color:var(--flag-blocker); background:var(--flag-blocker-bg); }
+.annotation-head{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  margin-bottom:5px;
+}
+.annotation-sev{
+  font-family:var(--mono-font);
+  font-size:9.5px;
+  letter-spacing:0.06em;
+  text-transform:uppercase;
+  font-weight:600;
+}
+.sev-minor .annotation-sev{ color:var(--flag-minor); }
+.sev-moderate .annotation-sev{ color:var(--flag-moderate); }
+.sev-blocker .annotation-sev{ color:var(--flag-blocker); }
+.annotation-text{ font-size:13px; line-height:1.5; color:var(--ink-soft); }
+.annotation-rec{
+  font-size:12.5px;
+  margin-top:7px;
+  padding-top:7px;
+  border-top:1px dashed rgba(0,0,0,0.15);
+  color:var(--ink-soft);
+}
+.annotation-rec b{ color:var(--ink); }
+
+.summary{ padding:10px 30px 34px; }
+.summary-title{
+  font-family:var(--display-font);
+  font-size:15px;
+  font-weight:600;
+  margin:24px 0 12px;
+  padding-top:20px;
+  border-top:2px solid var(--ink);
+}
+table.summary-table{
+  width:100%;
+  border-collapse:collapse;
+  font-size:12.5px;
+}
+table.summary-table th{
+  font-family:var(--mono-font);
+  font-size:9.5px;
+  letter-spacing:0.06em;
+  text-transform:uppercase;
+  text-align:left;
+  color:var(--slate);
+  border-bottom:1.5px solid var(--ink);
+  padding:6px 8px;
+}
+table.summary-table td{
+  padding:9px 8px;
+  border-bottom:1px solid var(--paper-line);
+  vertical-align:top;
+  color:var(--ink-soft);
+}
+table.summary-table td.sev-cell{ white-space:nowrap; }
+
+.review-toolbar{
+  display:flex;
+  justify-content:center;
+  gap:10px;
+  margin-bottom:18px;
+}
+
+@media print{
+  body *{ visibility:hidden; }
+  #blueprintWrap, #blueprintWrap *{ visibility:visible; }
+  #blueprintWrap{ position:absolute; left:0; top:0; }
+}
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <div class="topbar">
+    <div class="brand">
+      <span class="brand-mark">AUDIT</span>
+      <span class="brand-name">Process Audit Tool</span>
+    </div>
+    <div class="tabs">
+      <button class="tab-btn active" id="tabCapture" onclick="showView('capture')">Capture</button>
+      <button class="tab-btn" id="tabBlueprint" onclick="showView('blueprint')">Blueprint</button>
+    </div>
+  </div>
+
+  <!-- ===================== CAPTURE VIEW ===================== -->
+  <div id="captureView">
+
+    <div class="panel">
+      <p class="panel-title">Audit details</p>
+      <p class="panel-sub">Shown in the title block of the finished document.</p>
+      <div class="meta-grid">
+        <div class="field">
+          <label for="metaProcess">Process name</label>
+          <input id="metaProcess" type="text" placeholder="e.g. Expense reimbursement">
+        </div>
+        <div class="field">
+          <label for="metaClient">Client / customer</label>
+          <input id="metaClient" type="text" placeholder="e.g. Acme Logistics">
+        </div>
+        <div class="field">
+          <label for="metaAuditor">Auditor</label>
+          <input id="metaAuditor" type="text" placeholder="Your name">
+        </div>
+        <div class="field">
+          <label for="metaDate">Date</label>
+          <input id="metaDate" type="date">
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <p class="panel-title" id="formTitle">Add a step</p>
+      <p class="panel-sub">Capture steps in order as the customer walks you through the process. Only fill in a pain point if they flag one.</p>
+
+      <div class="step-form-grid">
+        <div class="field">
+          <label for="fName">Step name</label>
+          <input id="fName" type="text" placeholder="e.g. Submit expense report">
+        </div>
+        <div class="field">
+          <label for="fOwner">Owner / role</label>
+          <input id="fOwner" type="text" placeholder="e.g. Field technician">
+        </div>
+        <div class="field">
+          <label for="fSystem">System / tool</label>
+          <input id="fSystem" type="text" placeholder="e.g. Concur">
+        </div>
+      </div>
+
+      <div class="checkbox-row" style="margin-bottom:14px;">
+        <input type="checkbox" id="fDecision">
+        <label for="fDecision" style="margin:0; text-transform:none; font-size:13px; letter-spacing:normal; color:var(--ink-soft); font-family:var(--body-font);">This step is a decision point</label>
+      </div>
+
+      <div class="step-form-grid2">
+        <div class="field">
+          <label for="fPain">Pain point (optional)</label>
+          <textarea id="fPain" placeholder="What did the customer say was slow, manual, or broken here?"></textarea>
+        </div>
+        <div class="field">
+          <label for="fRec">Recommendation (optional finishing touch)</label>
+          <textarea id="fRec" placeholder="What would you suggest changing?"></textarea>
+        </div>
+      </div>
+
+      <div class="field" style="max-width:220px; margin-bottom:6px;">
+        <label for="fSeverity">Severity</label>
+        <select id="fSeverity">
+          <option value="minor">Minor</option>
+          <option value="moderate" selected>Moderate</option>
+          <option value="blocker">Blocker</option>
+        </select>
+      </div>
+
+      <div class="form-actions">
+        <button class="btn-ghost" id="cancelEditBtn" style="display:none;" onclick="cancelEdit()">Cancel edit</button>
+        <button class="btn-primary" id="addStepBtn" onclick="addOrUpdateStep()">Add step</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <p class="panel-title">Steps captured</p>
+      <p class="panel-sub">Reorder with the arrows if the customer described things out of sequence.</p>
+      <div class="step-list" id="stepList"></div>
+      <div class="empty-state" id="emptyState">No steps yet — add the first one above.</div>
+    </div>
+
+  </div>
+
+  <!-- ===================== BLUEPRINT VIEW ===================== -->
+  <div id="blueprintView" style="display:none;">
+    <div class="review-toolbar">
+      <button class="btn-ghost" onclick="showView('capture')">← Back to capture</button>
+      <button class="btn-blueprint" id="exportBtn" onclick="exportPDF()">Download PDF</button>
+    </div>
+    <div id="blueprintWrap">
+      <div class="sheet" id="sheet"></div>
+    </div>
+  </div>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+let steps = [];
+let editingId = null;
+let nextId = 1;
+
+function el(id){ return document.getElementById(id); }
+
+function showView(view){
+  el('tabCapture').classList.toggle('active', view==='capture');
+  el('tabBlueprint').classList.toggle('active', view==='blueprint');
+  el('captureView').style.display = view==='capture' ? '' : 'none';
+  el('blueprintView').style.display = view==='blueprint' ? '' : 'none';
+  if(view==='blueprint') renderBlueprint();
+}
+
+function clearForm(){
+  el('fName').value='';
+  el('fOwner').value='';
+  el('fSystem').value='';
+  el('fDecision').checked=false;
+  el('fPain').value='';
+  el('fRec').value='';
+  el('fSeverity').value='moderate';
+}
+
+function addOrUpdateStep(){
+  const name = el('fName').value.trim();
+  if(!name){
+    el('fName').focus();
+    el('fName').style.outline = '2px solid var(--flag-blocker)';
+    setTimeout(()=>{ el('fName').style.outline=''; }, 900);
+    return;
+  }
+  const data = {
+    name,
+    owner: el('fOwner').value.trim(),
+    system: el('fSystem').value.trim(),
+    decision: el('fDecision').checked,
+    painPoint: el('fPain').value.trim(),
+    recommendation: el('fRec').value.trim(),
+    severity: el('fSeverity').value
+  };
+
+  if(editingId !== null){
+    const idx = steps.findIndex(s=>s.id===editingId);
+    if(idx > -1) steps[idx] = {...steps[idx], ...data};
+    cancelEdit();
+  } else {
+    steps.push({ id: nextId++, ...data });
+  }
+  clearForm();
+  renderStepList();
+}
+
+function editStep(id){
+  const s = steps.find(s=>s.id===id);
+  if(!s) return;
+  editingId = id;
+  el('fName').value = s.name;
+  el('fOwner').value = s.owner;
+  el('fSystem').value = s.system;
+  el('fDecision').checked = s.decision;
+  el('fPain').value = s.painPoint;
+  el('fRec').value = s.recommendation;
+  el('fSeverity').value = s.severity;
+  el('formTitle').textContent = 'Edit step';
+  el('addStepBtn').textContent = 'Update step';
+  el('cancelEditBtn').style.display = '';
+  el('fName').scrollIntoView({behavior:'smooth', block:'center'});
+}
+
+function cancelEdit(){
+  editingId = null;
+  el('formTitle').textContent = 'Add a step';
+  el('addStepBtn').textContent = 'Add step';
+  el('cancelEditBtn').style.display = 'none';
+  clearForm();
+}
+
+function deleteStep(id){
+  steps = steps.filter(s=>s.id!==id);
+  if(editingId===id) cancelEdit();
+  renderStepList();
+}
+
+function moveStep(id, dir){
+  const idx = steps.findIndex(s=>s.id===id);
+  const swapWith = idx + dir;
+  if(swapWith < 0 || swapWith >= steps.length) return;
+  [steps[idx], steps[swapWith]] = [steps[swapWith], steps[idx]];
+  renderStepList();
+}
+
+function escapeHtml(str){
+  return (str||'').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+function renderStepList(){
+  const list = el('stepList');
+  const empty = el('emptyState');
+  if(steps.length === 0){
+    list.innerHTML = '';
+    empty.style.display = '';
+    return;
+  }
+  empty.style.display = 'none';
+  list.innerHTML = steps.map((s, i) => `
+    <div class="step-row">
+      <div class="step-index">${String(i+1).padStart(2,'0')}</div>
+      <div class="step-body">
+        <div class="step-name-line">
+          ${escapeHtml(s.name)}
+          ${s.decision ? '<span class="decision-badge">Decision</span>' : ''}
+          ${s.painPoint ? `<span class="severity-chip severity-${s.severity}">${s.severity}</span>` : ''}
+        </div>
+        <div class="step-meta-line">
+          ${s.owner ? escapeHtml(s.owner) : '<span style="opacity:.5">No owner set</span>'}${s.system ? ' · ' + escapeHtml(s.system) : ''}
+        </div>
+      </div>
+      <div class="step-actions">
+        <button class="icon-btn" onclick="moveStep(${s.id}, -1)" title="Move up">↑</button>
+        <button class="icon-btn" onclick="moveStep(${s.id}, 1)" title="Move down">↓</button>
+        <button class="icon-btn" onclick="editStep(${s.id})" title="Edit">Edit</button>
+        <button class="icon-btn" onclick="deleteStep(${s.id})" title="Delete">✕</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function severityDotLetter(sev){
+  return sev==='blocker' ? '!' : (sev==='moderate' ? '!' : '·');
+}
+
+function renderBlueprint(){
+  const process = el('metaProcess').value.trim() || 'Untitled process';
+  const client = el('metaClient').value.trim();
+  const auditor = el('metaAuditor').value.trim();
+  const date = el('metaDate').value;
+  const dateDisplay = date ? new Date(date + 'T00:00:00').toLocaleDateString(undefined, {year:'numeric', month:'short', day:'numeric'}) : '—';
+
+  let flowHtml = '';
+  steps.forEach((s, i) => {
+    const flagClass = s.painPoint ? `flag-${s.severity}-dot` : '';
+    flowHtml += `
+      <div class="flow-row">
+        <div class="spine">
+          <div class="node ${s.decision ? 'node-decision' : ''}">
+            ${s.painPoint ? `<div class="flag-dot ${flagClass}">${severityDotLetter(s.severity)}</div>` : ''}
+            <div class="node-label">${s.decision ? 'Decision point' : 'Step ' + String(i+1).padStart(2,'0')}</div>
+            <div class="node-name">${escapeHtml(s.name)}</div>
+            <div class="node-tags">
+              ${s.owner ? `<span class="node-tag">${escapeHtml(s.owner)}</span>` : ''}
+              ${s.system ? `<span class="node-tag">${escapeHtml(s.system)}</span>` : ''}
+            </div>
+          </div>
+          ${i < steps.length - 1 ? '<div class="connector"></div>' : ''}
+        </div>
+        ${s.painPoint ? `
+          <div class="annotation sev-${s.severity}">
+            <div class="annotation-head"><span class="annotation-sev">${s.severity}</span></div>
+            <div class="annotation-text">${escapeHtml(s.painPoint)}</div>
+            ${s.recommendation ? `<div class="annotation-rec"><b>Recommendation:</b> ${escapeHtml(s.recommendation)}</div>` : ''}
+          </div>
+        ` : '<div style="flex:1;"></div>'}
+      </div>
+    `;
+  });
+
+  const flaggedSteps = steps.filter(s => s.painPoint);
+  let summaryHtml = '';
+  if(flaggedSteps.length){
+    summaryHtml = `
+      <div class="summary-title">Findings summary</div>
+      <table class="summary-table">
+        <thead>
+          <tr><th style="width:22%">Step</th><th style="width:12%">Severity</th><th style="width:33%">Pain point</th><th style="width:33%">Recommendation</th></tr>
+        </thead>
+        <tbody>
+          ${flaggedSteps.map(s => `
+            <tr>
+              <td>${escapeHtml(s.name)}</td>
+              <td class="sev-cell"><span class="severity-chip severity-${s.severity}">${s.severity}</span></td>
+              <td>${escapeHtml(s.painPoint)}</td>
+              <td>${s.recommendation ? escapeHtml(s.recommendation) : '—'}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  el('sheet').innerHTML = `
+    <div class="title-block">
+      <div class="title-left">
+        <div class="title-eyebrow">Process audit</div>
+        <div class="title-process">${escapeHtml(process)}</div>
+        ${client ? `<div class="title-client">Prepared for ${escapeHtml(client)}</div>` : ''}
+      </div>
+      <div class="title-right">
+        <div class="cell"><div class="cell-label">Auditor</div><div class="cell-value">${auditor ? escapeHtml(auditor) : '—'}</div></div>
+        <div class="cell"><div class="cell-label">Date</div><div class="cell-value">${dateDisplay}</div></div>
+        <div class="cell"><div class="cell-label">Steps mapped</div><div class="cell-value">${steps.length}</div></div>
+        <div class="cell"><div class="cell-label">Findings</div><div class="cell-value">${flaggedSteps.length}</div></div>
+      </div>
+    </div>
+    <div class="flow">
+      ${steps.length ? flowHtml : '<div class="empty-state" style="border:none;">Add steps in the Capture tab to see them mapped here.</div>'}
+    </div>
+    <div class="summary">${summaryHtml}</div>
+  `;
+}
+
+async function exportPDF(){
+  const btn = el('exportBtn');
+  const originalText = btn.textContent;
+  btn.textContent = 'Preparing PDF…';
+  btn.disabled = true;
+  try{
+    const sheet = el('sheet');
+    const canvas = await html2canvas(sheet, { scale: 2, backgroundColor: '#FAF9F5' });
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF('p', 'pt', 'a4');
+    const pageWidth = pdf.internal.pageSize.getWidth();
+    const pageHeight = pdf.internal.pageSize.getHeight();
+    const imgWidth = pageWidth;
+    const imgHeight = canvas.height * (imgWidth / canvas.width);
+
+    let heightLeft = imgHeight;
+    let position = 0;
+    const imgData = canvas.toDataURL('image/png');
+
+    pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+    heightLeft -= pageHeight;
+
+    while(heightLeft > 0){
+      position = heightLeft - imgHeight;
+      pdf.addPage();
+      pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+      heightLeft -= pageHeight;
+    }
+
+    const processName = el('metaProcess').value.trim() || 'process-audit';
+    const filename = processName.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/(^-|-$)/g,'') + '.pdf';
+    pdf.save(filename);
+  } catch(err){
+    console.error(err);
+    alert('Something went wrong generating the PDF. Please try again.');
+  } finally {
+    btn.textContent = originalText;
+    btn.disabled = false;
+  }
+}
+
+renderStepList();
+</script>
+</body>
+</html>
