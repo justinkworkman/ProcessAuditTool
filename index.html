@@ -604,8 +604,17 @@ table.summary-table td.sev-cell{ white-space:nowrap; }
     </div>
 
     <div class="panel">
-      <p class="panel-title">Steps captured</p>
-      <p class="panel-sub">Reorder with the arrows if the customer described things out of sequence.</p>
+      <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+        <div>
+          <p class="panel-title">Steps captured</p>
+          <p class="panel-sub">Reorder with the arrows if the customer described things out of sequence.</p>
+        </div>
+        <div style="display:flex; gap:8px; flex-shrink:0;">
+          <button class="btn-ghost" onclick="exportJSON()">Export JSON</button>
+          <button class="btn-ghost" onclick="el('importFile').click()">Import JSON</button>
+          <input type="file" id="importFile" accept="application/json,.json" style="display:none;" onchange="importJSON(event)">
+        </div>
+      </div>
       <div class="step-list" id="stepList"></div>
       <div class="empty-state" id="emptyState">No steps yet — add the first one above.</div>
     </div>
@@ -718,6 +727,77 @@ function moveStep(id, dir){
   if(swapWith < 0 || swapWith >= steps.length) return;
   [steps[idx], steps[swapWith]] = [steps[swapWith], steps[idx]];
   renderStepList();
+}
+
+function exportJSON(){
+  const payload = {
+    schema: 'process-audit-v1',
+    meta: {
+      process: el('metaProcess').value,
+      client: el('metaClient').value,
+      auditor: el('metaAuditor').value,
+      date: el('metaDate').value
+    },
+    steps: steps.map(({id, ...rest}) => rest)
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const name = (el('metaProcess').value.trim() || 'process-audit').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/(^-|-$)/g,'');
+  a.href = url;
+  a.download = name + '.json';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+function importJSON(event){
+  const file = event.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try{
+      const data = JSON.parse(reader.result);
+      if(!data || !Array.isArray(data.steps)) throw new Error('Missing steps array');
+
+      const validSeverities = ['minor','moderate','blocker'];
+      const importedSteps = data.steps.map(s => ({
+        id: nextId++,
+        name: String(s.name || '').trim(),
+        owner: String(s.owner || '').trim(),
+        system: String(s.system || '').trim(),
+        decision: !!s.decision,
+        painPoint: String(s.painPoint || '').trim(),
+        recommendation: String(s.recommendation || '').trim(),
+        severity: validSeverities.includes(s.severity) ? s.severity : 'moderate'
+      })).filter(s => s.name);
+
+      if(importedSteps.length === 0) throw new Error('No valid steps found in file');
+
+      if(steps.length > 0){
+        const replace = confirm(`This will replace the ${steps.length} step(s) currently in the tool with ${importedSteps.length} step(s) from the file. Continue?`);
+        if(!replace) return;
+      }
+
+      steps = importedSteps;
+
+      if(data.meta){
+        el('metaProcess').value = data.meta.process || '';
+        el('metaClient').value = data.meta.client || '';
+        el('metaAuditor').value = data.meta.auditor || '';
+        el('metaDate').value = data.meta.date || '';
+      }
+
+      cancelEdit();
+      renderStepList();
+    } catch(err){
+      alert('Could not import this file: ' + err.message);
+    } finally {
+      event.target.value = '';
+    }
+  };
+  reader.readAsText(file);
 }
 
 function escapeHtml(str){
